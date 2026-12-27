@@ -1,0 +1,78 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <StartupObject>BarKeys.Program</StartupObject>
+    <ApplicationIcon>Assets\BarKeys.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+    <Version>0.1.0</Version>
+    <Copyright>Copyright (c) 2026 noriokun4649</Copyright>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishTrimmed Condition="'$(SelfContained)' == 'true'">true</PublishTrimmed>
+    <PublishReadyToRun Condition="'$(SelfContained)' == 'true'">true</PublishReadyToRun>
+    <DebuggerSupport>false</DebuggerSupport>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common" Version="10.*" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <!-- WinUI 3 に付属する、未使用のブラウザー機能の除外 -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3719.77" ExcludeAssets="all" />
+    <Content Include="Assets\BarKeys.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\BarKeys.svg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- 実行に使わない診断用のプログラム、開発用の定義、日英以外の言語の除外 -->
+  <Target Name="RemoveUnusedFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish>
+        <Language>$([System.String]::Copy('%(RelativePath)').Split('\')[0].Split('/')[0])</Language>
+      </ResolvedFileToPublish>
+      <UnusedFile Include="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.winmd'" />
+      <UnusedFile Include="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.mui' And '%(Language)' != 'ja-JP' And '%(Language)' != 'en-us'" />
+      <UnusedFile Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('mscordaccore'))" />
+      <UnusedFile Include="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'mscordbi' Or '%(Filename)' == 'createdump' Or '%(Filename)' == 'Microsoft.DiaSymReader.Native.amd64'" />
+      <UnusedFile Include="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'clrgc' Or '%(Filename)' == 'clrgcexp' Or '%(Filename)' == 'RestartAgent'" />
+      <UnusedFile Include="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'msquic'" />
+      <ResolvedFileToPublish Remove="@(UnusedFile)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- 第三者表記を含むライセンス全文の出力 -->
+  <Target Name="WriteLicenseFile" AfterTargets="Publish">
+    <PropertyGroup>
+      <LicenseOutput>$(PublishDir)LICENSE.txt</LicenseOutput>
+      <TitleLine>========================================================</TitleLine>
+      <SubtitleLine>--------------------------------------------------------</SubtitleLine>
+      <RepositoryRoot>$(MSBuildThisFileDirectory)..\..\</RepositoryRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <LicenseSource Include="$(RepositoryRoot)LICENSE;$(RepositoryRoot)THIRD-PARTY-NOTICES.txt" />
+      <NoticePack Include="@(ResolvedRuntimePack->WithMetadataValue('FrameworkName', 'Microsoft.NETCore.App'))" />
+      <RuntimeNotice Include="@(NoticePack->'%(PackageDirectory)\THIRD-PARTY-NOTICES.TXT')" />
+    </ItemGroup>
+    <Error Condition="'$(SelfContained)' == 'true' And '@(RuntimeNotice)' == ''" Text=".NET の第三者表記が見つかりません。" />
+    <WriteLinesToFile File="$(LicenseOutput)"
+                      Lines="$(TitleLine);BarKeys;$(TitleLine);;"
+                      Overwrite="true"
+                      Encoding="utf-8" />
+    <WriteLinesToFile File="$(LicenseOutput)"
+                      Lines="$([MSBuild]::Escape($([System.IO.File]::ReadAllText('%(LicenseSource.FullPath)'))))"
+                      Encoding="utf-8" />
+    <WriteLinesToFile Condition="'@(RuntimeNotice)' != ''"
+                      File="$(LicenseOutput)"
+                      Lines=";$(SubtitleLine);Third-Party Notices;$(SubtitleLine);;$([MSBuild]::Escape($([System.IO.File]::ReadAllText('%(RuntimeNotice.FullPath)'))))"
+                      Encoding="utf-8" />
+  </Target>
+
+</Project>

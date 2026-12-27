@@ -1,0 +1,53 @@
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: バージョン(例 1.2.3)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      INNO_VERSION: 6.7.3
+      INNO_SHA256: 9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Inno Setup の準備
+        run: |
+          $installer = "$env:RUNNER_TEMP\innosetup.exe"
+          $tag = "is-$($env:INNO_VERSION.Replace('.', '_'))"
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION.exe" -OutFile $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:INNO_SHA256) {
+            throw 'Inno Setup のハッシュが一致しません。'
+          }
+          $setup = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\inno" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) {
+            throw "Inno Setup のインストールに失敗しました($($setup.ExitCode))。"
+          }
+
+      - name: インストーラの作成
+        env:
+          VERSION: ${{ inputs.version }}
+        run: ./installer/build.ps1 -Version $env:VERSION -IsccPath "$env:RUNNER_TEMP\inno\ISCC.exe"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: artifacts/BarKeys-Setup-*.exe
+          if-no-files-found: error
+          compression-level: 0

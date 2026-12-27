@@ -1,0 +1,29 @@
+name: Check
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # フォーマットの確認に必要な、画面のコードの生成を兼ねたビルド
+      - name: コーディング規約の確認
+        run: dotnet build src/BarKeys/BarKeys.csproj
+
+      - name: フォーマットの確認
+        run: dotnet format src/BarKeys/BarKeys.csproj --verify-no-changes --no-restore
